@@ -21,6 +21,9 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<EnderseeMenu>> ENDERSEE =
             MENUS.register("endersee", () -> IMenuTypeExtension.create(EnderseeMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<CuriosMenu>> CURIOS =
+            MENUS.register("curios", () -> IMenuTypeExtension.create(CuriosMenu::new));
+
     private ModMenus() {
     }
 

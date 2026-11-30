@@ -17,7 +17,7 @@ Designed specifically for modded servers where both the server and players run N
   - Mitigates offline ban evasion by binding server-scoped client installation tokens (`instaff/client_tokens.json`) and IP addresses to punishment records.
 - **Atomic File Persistence**: All data is written with temporary `.tmp` file swaps (`Files.move(REPLACE_EXISTING, ATOMIC_MOVE)`), preventing corrupt or half-written JSON files during abrupt shutdowns.
 - **Zero Server Crash Policy (Chunk Quarantine)**: Isolates and logs corrupted ticking entities and block entities directly into `instaff/quarantine.log` instead of crashing the server.
-- **Bidirectional Live & Offline Inspection**: Inspect player inventories (41 slots) and Ender Chests (27 slots) in real-time or modify offline playerdata (`world/playerdata/<UUID>.dat`) directly with atomic safety.
+- **Bidirectional Live & Offline Inspection**: Inspect player inventories (41 slots) and Ender Chests (27 slots) in real-time or modify offline playerdata (`world/playerdata/<UUID>.dat`) directly with atomic safety, plus optional Curios accessory inspection (`/iscurios`: live View + Remove & offline Read-Only when Curios is installed).
 - **Native Bilingual Localization**: Built-in support for English (`en_us`) and Brazilian Portuguese (`pt_br`).
 
 ---
@@ -45,6 +45,7 @@ All administrative commands require **OP level 2** permissions, except `/playtim
 | `/swhitelist` | `add <player>` \| `remove <player>` | OP Level 2 | Adds or removes players from the Smart Whitelist. |
 | `/isinvsee` | `<player>` | OP Level 2 | Opens full 41-slot inventory (armor, offhand, main, hotbar) for online/offline players. |
 | `/isendersee` | `<player>` | OP Level 2 | Opens 27-slot Ender Chest container for online or offline players. |
+| `/iscurios` | `<player>` | OP Level 2 | Opens dynamic 1–6 row Curios inspection GUI (online View + Remove, offline Read-Only; requires optional Curios mod). |
 | `/banitem add` | `<item> [mode]` | OP Level 2 | Restricts an item with a specific restriction mode (`TOTAL`, `NO_USE`, `NO_PLACE`). |
 | `/banitem remove` | `<item>` | OP Level 2 | Removes restrictions from an item. |
 | `/banitem list` | None | OP Level 2 | Lists all currently restricted items and their respective modes. |
@@ -156,6 +157,14 @@ All administrative commands require **OP level 2** permissions, except `/playtim
 /isendersee <player>
 ```
 - Opens a 27-slot Ender Chest interface with live bidirectional synchronization (for online players) or atomic NBT persistence (for offline players).
+
+#### 3. Curios Accessory Inspection (`/iscurios`)
+```text
+/iscurios <player>
+```
+- **Optional Soft Dependency**: Works seamlessly when **Curios API (`9.0.0+`)** is installed; if Curios is absent, In-Staff runs normally and returns a localized message (`instaff.command.curios.not_installed`) without crashing. Self-inspection is blocked.
+- **Online Players (View + Remove)**: Opens a dynamic 1–6 row GUI showing up to 54 functional Curios slots sorted by slot identifier, with hover tooltips displaying each slot's type. Staff can drag or Shift-click items out to confiscate them immediately (insertion into target Curio slots is blocked by default), and the menu closes automatically if the target disconnects.
+- **Offline Players (Read-Only)**: Parses `world/playerdata/<UUID>.dat` directly in read-only mode (displays offline title and read-only tooltip hint). Taking, inserting, dragging, or Shift-clicking items is blocked and `<UUID>.dat` is never modified on disk.
 
 ---
 
@@ -299,6 +308,7 @@ or deletion, contact the specific server's staff/owner, not the mod's developer.
 - **Java**: JDK 21
 - **NeoForge**: `21.1.250` or higher
 - **Minecraft**: `1.21.1`
+- **Optional Compatibility**: Curios API (`9.0.0+`) for `/iscurios` accessory inspection (not required to run In-Staff).
 
 ### Server Installation
 1. Place `instaff-<version>.jar` into your server's `mods/` folder.
@@ -323,7 +333,7 @@ The compiled artifact will be located in:
 build/libs/instaff-<version>.jar
 ```
 
-To run the automated test suite (87 tests covering all modules):
+To run the automated test suite (105 tests covering all modules):
 ```powershell
 ./gradlew test
 ```

@@ -2,9 +2,11 @@ package com.tio.instaff.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.tio.instaff.inspection.CuriosMenu;
 import com.tio.instaff.inspection.EnderseeMenu;
 import com.tio.instaff.inspection.InvseeMenu;
 import com.tio.instaff.inspection.OfflinePlayerDataHelper;
+import com.tio.instaff.inspection.compat.CuriosCompat;
 import com.tio.instaff.util.LocalizationHelper;
 import com.tio.instaff.util.PlayerResolver;
 import net.minecraft.commands.CommandSourceStack;
@@ -14,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.neoforged.fml.ModList;
 
 import java.util.Collections;
 import java.util.Set;
@@ -21,9 +24,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Inspection commands (/invsee and /endersee).
- * Enables bidirectional live inspection of online players and atomic NBT manipulation
- * for offline player inventories.
+ * Inspection commands (/isinvsee, /isendersee, and optional /iscurios).
+ * Enables bidirectional live inspection of online players, atomic NBT manipulation
+ * for offline player inventories, and View + Remove / offline read-only Curios inspection.
  * Requires OP permission level 2.
  */
 public final class InvseeCommand {
@@ -41,6 +44,7 @@ public final class InvseeCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         registerInvsee(dispatcher);
         registerEndersee(dispatcher);
+        registerCurios(dispatcher);
     }
 
     private static void registerInvsee(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -180,6 +184,85 @@ public final class InvseeCommand {
                     targetName, LocalizationHelper.getRawTranslation("instaff.common.offline")), false);
             return 1;
         }
+    }
+
+    private static void registerCurios(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("iscurios")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.argument("player", StringArgumentType.word())
+                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(ctx.getSource().getServer().getPlayerNames(), builder))
+                        .executes(ctx -> executeCurios(ctx.getSource(), StringArgumentType.getString(ctx, "player")))));
+    }
+
+    private static int executeCurios(CommandSourceStack source, String targetName) {
+        if (!(source.getEntity() instanceof ServerPlayer staffPlayer)) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.error.player_only"));
+            return 0;
+        }
+
+        if (staffPlayer.getGameProfile().getName().equalsIgnoreCase(targetName)) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.command.curios.cannot_self"));
+            return 0;
+        }
+
+        if (!ModList.get().isLoaded("curios")) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.command.curios.not_installed"));
+            return 0;
+        }
+
+        MinecraftServer server = source.getServer();
+        ServerPlayer onlineTarget = server.getPlayerList().getPlayerByName(targetName);
+        if (onlineTarget != null) {
+            return openOnlineCuriosMenu(source, staffPlayer, onlineTarget);
+        }
+
+        UUID targetUUID = PlayerResolver.resolveUUID(server, targetName);
+        OfflinePlayerDataHelper.OfflineCuriosResult result = OfflinePlayerDataHelper.loadOfflineCuriosReadOnly(server, targetUUID);
+        if (result == null) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.command.invsee.not_found", targetName));
+            return 0;
+        }
+        if (result.slotCount() == 0) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.command.curios.empty", targetName));
+            return 0;
+        }
+
+        staffPlayer.openMenu(new SimpleMenuProvider(
+                (id, inv, p) -> new CuriosMenu(id, inv, result.container(), targetName, targetUUID, true, result.slotLabels()),
+                Component.translatableWithFallback("instaff.screen.curios.title_offline", "Curios: %s (Offline - Read Only)", targetName)
+        ), buffer -> CuriosMenu.writeExtraData(buffer, targetName, targetUUID, true, result.slotCount(), result.slotLabels()));
+
+        source.sendSuccess(() -> LocalizationHelper.getPrefixedMessage("instaff.command.curios.opened_offline",
+                targetName, LocalizationHelper.getRawTranslation("instaff.common.offline")), false);
+        if (result.truncated()) {
+            source.sendSuccess(() -> LocalizationHelper.getPrefixedMessage("instaff.command.curios.truncated",
+                    result.slotCount(), result.totalFunctionalSlots()), false);
+        }
+        return 1;
+    }
+
+    private static int openOnlineCuriosMenu(CommandSourceStack source, ServerPlayer staffPlayer, ServerPlayer onlineTarget) {
+        String displayName = onlineTarget.getGameProfile().getName();
+        UUID targetUUID = onlineTarget.getUUID();
+        CuriosCompat.CuriosInspectionSession session = CuriosCompat.openOnlineCurios(onlineTarget);
+
+        if (session == null || session.slotCount() == 0) {
+            source.sendFailure(LocalizationHelper.getPrefixedMessage("instaff.command.curios.empty", displayName));
+            return 0;
+        }
+
+        staffPlayer.openMenu(new SimpleMenuProvider(
+                (id, inv, p) -> new CuriosMenu(id, inv, session.container(), displayName, targetUUID, false, session.slotLabels()),
+                Component.translatableWithFallback("instaff.screen.curios.title", "Curios: %s", displayName)
+        ), buffer -> CuriosMenu.writeExtraData(buffer, displayName, targetUUID, false, session.slotCount(), session.slotLabels()));
+
+        source.sendSuccess(() -> LocalizationHelper.getPrefixedMessage("instaff.command.curios.opened",
+                displayName, LocalizationHelper.getRawTranslation("instaff.common.online")), false);
+        if (session.truncated()) {
+            source.sendSuccess(() -> LocalizationHelper.getPrefixedMessage("instaff.command.curios.truncated",
+                    session.slotCount(), session.totalFunctionalSlots()), false);
+        }
+        return 1;
     }
 
     /**

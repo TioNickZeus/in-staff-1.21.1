@@ -3,6 +3,7 @@ package com.tio.instaff;
 import com.mojang.logging.LogUtils;
 import com.tio.instaff.client.config.InStaffClientConfig;
 import com.tio.instaff.client.integrity.ClientHashScanner;
+import com.tio.instaff.client.screen.CuriosScreen;
 import com.tio.instaff.client.screen.EnderseeScreen;
 import com.tio.instaff.client.screen.InvseeScreen;
 import com.tio.instaff.client.screen.MultiplayerConsentHandler;
@@ -47,6 +48,7 @@ public final class InStaffClient {
     private void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.INVSEE.get(), InvseeScreen::new);
         event.register(ModMenus.ENDERSEE.get(), EnderseeScreen::new);
-        LOGGER.info("In-Staff inspection screens registered (InvseeScreen, EnderseeScreen)");
+        event.register(ModMenus.CURIOS.get(), CuriosScreen::new);
+        LOGGER.info("In-Staff inspection screens registered (InvseeScreen, EnderseeScreen, CuriosScreen)");
     }
 }

@@ -4,7 +4,20 @@ All notable changes to the In-Staff mod will be documented in this file.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
+### Breaking Changes
+- **Network Protocol (`2.0.0`)**: `IntegrityRequestPayload` now includes `serverKey` and `ModMenus.CURIOS` registers a new menu type; `InStaffNetwork.PROTOCOL_VERSION` is bumped to `2.0.0`, so server and all connecting clients must update together (`1.1.x` clients are cleanly rejected during handshake).
+- **Hybrid Client Token v2**: Replaced v1 OS/`.instaff_token` client tokens with in-memory per-server SHA-256 v2 tokens; previous `1.1.x` token bans and staff device-lock bindings do not carry over (unbound OPs auto-bind on their first verified handshake when `deviceLockEnabled = true`).
+
 ### Added
+- **Optional Curios Inspection (`/iscurios`)**:
+  - Wired Curios API as an optional soft dependency (`curios-neoforge:9.6.1+1.21.1:api` `compileOnly` in `build.gradle` / `gradle.properties`, `type="optional"` `versionRange="[9.0.0,)"` in `neoforge.mods.toml`) and enabled ModDevGradle `unitTest` FML harness for JUnit 5 tests.
+  - Added isolated `CuriosCompat.java` (the sole class permitted to import `top.theillusivec4.curios.*`) providing a shrink-safe live `Container` adapter over functional `ICurioStacksHandler#getStacks()` slots (sorted deterministically by identifier, capped at 54 slots).
+  - Implemented `CuriosMenu.java` (`ModMenus.CURIOS`) and client-side `CuriosScreen.java` (registered in `InStaffClient.java`) with dynamic 1–6 row `generic_54.png` rendering, slot-type and read-only hover tooltips, online View + Remove confiscation with a pluggable `BiPredicate<Integer, ItemStack>` `canPlaceValidator` hook, disconnect guard, and offline read-only protections.
+  - Added pure-NBT `OfflinePlayerDataHelper.loadOfflineCuriosReadOnly` and `parseCuriosFromRootTag` (zero Curios imports, zero disk writes).
+  - Registered `/iscurios <player>` in `InvseeCommand.java` (OP level 2, gated by `ModList.get().isLoaded("curios")`), added 10 localization keys and `/iscurios` help text in `en_us.json` and `pt_br.json`, and updated SSOT documentation (`ARCHITECTURE.md`, `ROADMAP.md`, `README.md`).
+  - Expanded unit tests in `Lote4InspectionTest.java` and `Lote6CommandsTest.java` (105 total tests across all suites).
 - **Hybrid Client Token Core (50% Server / 50% Client)**:
   - Implemented `ClientTokenManager.java` managing a persistent 10-character alphanumeric `serverKey` (`SecureRandom`) and per-player token records in `instaff/client_tokens.json` via atomic `.tmp` writes.
   - Added `serverKey` field and `StreamCodec` serialization to `IntegrityRequestPayload.java`; `ServerIntegrityValidator.java` sends `serverKey` on handshake and persists received player tokens.
