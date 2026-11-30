@@ -29,3 +29,10 @@ Requires installation on both client and server.
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="curios"
+    type="optional"
+    versionRange="[9.0.0,)"
+    ordering="NONE"
+    side="BOTH"

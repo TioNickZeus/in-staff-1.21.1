@@ -2,7 +2,7 @@
 
 > **Single Source of Truth (SSOT)** for the mod's technical architecture and design decisions.
 > Every AI agent, contributor, or maintainer must read this document before modifying code.
-> **Last updated**: November 2026 — version 1.1.0
+> **Last updated**: November 2026 — version 2.0.0
 
 ---
 
@@ -58,6 +58,7 @@ com.tio.instaff/
 │   ├── screen/                      ← Custom GUI screens
 │   │   ├── InvseeScreen.java        ← Client-rendered /isinvsee GUI
 │   │   ├── EnderseeScreen.java      ← Client-rendered /isendersee GUI
+│   │   ├── CuriosScreen.java        ← Client-rendered /iscurios dynamic 1-6 row GUI with slot-type & read-only tooltips
 │   │   ├── MultiplayerConsentScreen.java  ← One-time Yes/No Multiplayer data notice screen
 │   │   └── MultiplayerConsentHandler.java ← Intercepts JoinMultiplayerScreen until accepted
 │   └── integrity/                   ← Client-side integrity scanner & hybrid token generator
@@ -68,7 +69,7 @@ com.tio.instaff/
 │   ├── PunishCommands.java          ← /isban, /istempban, /isunban, /mute, /tempmute, /unmute, /kick, /freeze
 │   ├── MaintenanceCommand.java      ← /maintenance [on|off|status|bypass]
 │   ├── WhitelistCommand.java        ← /swhitelist [add|remove|list|reload|on|off]
-│   ├── InvseeCommand.java           ← /isinvsee, /isendersee [player]
+│   ├── InvseeCommand.java           ← /isinvsee, /isendersee, /iscurios [player]
 │   ├── BanItemCommand.java          ← /banitem [add|remove|list|check]
 │   ├── HistoryCommand.java          ← /history, /checkpunish [player]
 │   ├── PlaytimeCommand.java         ← /playtime, /seen [player]
@@ -90,7 +91,10 @@ com.tio.instaff/
 ├── inspection/                      ← Inventory & container inspection (shared menus)
 │   ├── InvseeMenu.java              ← Custom AbstractContainerMenu synced with target player
 │   ├── EnderseeMenu.java            ← Custom menu synced with target EnderChest
-│   └── OfflinePlayerDataHelper.java ← Safe NBT loading/writing for offline playerdata/*.dat
+│   ├── CuriosMenu.java              ← Dynamic 1-6 row menu for online View+Remove & offline Read-Only Curios inspection
+│   ├── OfflinePlayerDataHelper.java ← Safe NBT loading/writing for offline playerdata/*.dat
+│   └── compat/
+│       └── CuriosCompat.java        ← Isolated optional Curios API bridge (sole top.theillusivec4.curios.* importer)
 ├── protection/                      ← Item restrictions and world health (server-side)
 │   ├── BanItemManager.java          ← Restricted item store and action validator
 │   ├── BanItemMode.java             ← Enum: TOTAL, NO_USE, NO_PLACE
@@ -103,8 +107,6 @@ com.tio.instaff/
     ├── DurationParser.java          ← Parses human duration strings ("1d12h", "30m", "7d")
     ├── LocalizationHelper.java      ← Server-side translations with en_us fallback
     └── TextUtil.java                ← Formatting helpers, timestamps, chat prefixes
-
-*Note: Curios accessory inspection is planned (see `ROADMAP.md`), but no files exist for it yet.*
 
 src/main/resources/assets/instaff/lang/
 ├── en_us.json                       ← English translations (mandatory fallback)
@@ -122,6 +124,8 @@ src/main/resources/assets/instaff/lang/
 | `network/` | BOTH | Payload definitions are shared; handlers are side-specific. |
 | `config/` | SERVER | `ModConfig.Type.SERVER` — only the server controls moderation rules. |
 | `util/` | BOTH | Pure utility classes with no side dependency. |
+
+> **Curios Soft-Dependency Isolation Rule**: `top.theillusivec4.curios.*` may **only** be imported inside `com.tio.instaff.inspection.compat.CuriosCompat` (which must remain side-neutral and free of `com.tio.instaff.client.*` imports). All calls into `CuriosCompat` must be gated behind `ModList.get().isLoaded("curios")`. Curios is wired as `compileOnly` in `build.gradle` and `type="optional"` in `neoforge.mods.toml`.
 
 ---
 
@@ -168,8 +172,11 @@ src/main/resources/assets/instaff/lang/
   - Reads `world/playerdata/<UUID>.dat` via `NbtIo.readCompressed`.
   - Loads inventory tags into a virtual container.
   - Upon menu closure, modifications are written back to the `.dat` file atomically (`.tmp` swap).
-- **Curios Compatibility [Planned]**:
-  - Will be checked via `ModList.get().isLoaded("curios")`. If present, accessory slots are appended to the inspection view.
+- **Curios Compatibility (Optional Soft Dependency)**:
+  - Exposed via dedicated `/iscurios <player>` command, `CuriosMenu` (`ModMenus.CURIOS`), and `CuriosScreen`, rendering a dynamic 1–6 row `generic_54.png` grid capped at 54 functional slots (`ICurioStacksHandler#getStacks()`, deterministically sorted by slot identifier; cosmetic slots are deferred).
+  - **Strict JVM Classloading Isolation**: `CuriosCompat` is the sole class permitted to import `top.theillusivec4.curios.*`, and every call into it is gated behind `ModList.get().isLoaded("curios")` so servers and clients without Curios never hit `NoClassDefFoundError`.
+  - **Online View + Remove Mode**: `CuriosCompat` provides a shrink-safe live `Container` adapter writing directly via `IDynamicStackHandler#setStackInSlot(...)` (triggering Curios tick diffing/attribute cleanup). Insertion is blocked by default via a pluggable `BiPredicate<Integer, ItemStack>` `canPlaceValidator` hook, `quickMoveStack` checks per-slot `mayPlace(...)` to avoid stackable merge bypasses, and `stillValid` closes automatically if the target disconnects.
+  - **Offline Read-Only Mode**: `OfflinePlayerDataHelper.loadOfflineCuriosReadOnly` parses `neoforge:attachments` -> `curios:inventory` -> `Curios` using pure Minecraft NBT (zero Curios imports) into a `readOnly = true` `CuriosMenu` that blocks pickup, placement, drag, pick-all, and Shift-click and never writes back to `<UUID>.dat`.
 
 ### 3.4 Protection & Chunk Quarantine (`protection/`)
 
@@ -278,5 +285,5 @@ The Staff Device Lock binds high-value accounts (OP level >= 2) to a specific cl
 
 ## 5. Testing Strategy
 
-- **Automated Tests**: Basic command parsing and invocation flows are tested via unit tests (e.g., `Lote6CommandsTest.java`).
+- **Automated Tests**: Command registration/permissions, persistence, network codec bounds, and inspection mechanics (including `CuriosMenu` View+Remove / Read-Only guards and `OfflinePlayerDataHelper` Curios NBT parsing) are verified via JUnit 5 suites under ModDevGradle's `unitTest` FML harness (e.g., `Lote4InspectionTest.java`, `Lote6CommandsTest.java`).
 - **Manual QA**: Due to the nature of client/server syncing, GUI screens, and packet interception, manual validation with connected clients is currently heavily relied upon for feature verification.

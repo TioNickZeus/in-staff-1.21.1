@@ -26,7 +26,7 @@ This document tracks planned features, current sprint goals, and technical miles
   - [x] Live online `/endersee` for Ender Chest inspection.
   - [x] Client-side `EnderseeScreen` rendering.
   - [x] Offline player inventory loading and saving via `playerdata/<UUID>.dat`.
-  - [ ] Curios accessory integration (soft dependency).
+  - [x] Curios accessory integration (soft dependency — v1 online View+Remove & offline Read-Only via `/iscurios`).
 - [x] **World Protection & Health**:
   - [x] Ban-Item system with granular modes (`TOTAL`, `NO_USE`, `NO_PLACE`).
   - [x] Client-side banned item visual feedback (grayed-out rendering).
@@ -62,4 +62,5 @@ This document tracks planned features, current sprint goals, and technical miles
 - [x] **Multiplayer Data Consent Notice (Client-Side)**: Intercept `JoinMultiplayerScreen` via `ScreenEvent.Opening` (`MultiplayerConsentHandler` / `MultiplayerConsentScreen`) on first launch with a Yes/No prompt explaining that only mod IDs, SHA-256 mod hashes, and a per-server anonymous SHA-256 token are sent to the connected server; persisted in `config/instaff-client.toml` (`InStaffClientConfig`).
 - [ ] **Staff Mod Inspection (`/modinspec`)**: Cache the `IntegrityResponsePayload` mod lists in `ServerIntegrityValidator` upon successful login. Implement a `/modinspec <player>` command to allow staff to view a live player's loaded mods on demand without needing to disconnect them, aiding in "gray-area" investigations.
 - [x] **Invsee & Endersee GUI Alignment**: Aligned `InvseeScreen`/`InvseeMenu` (5-row grid) and `EnderseeScreen`/`EnderseeMenu` (3-row grid) to exact vanilla `generic_54.png` pixel coordinates.
-- [ ] **Curios Accessory Integration**: Implement soft-dependency support for inspecting and modifying Curios slots via `/isinvsee`.
+- [x] **Curios Accessory Integration (`/iscurios`)**: Implemented optional Curios soft-dependency inspection (`ModList.get().isLoaded("curios")`) with strict classloading isolation (`CuriosCompat`), dedicated dynamic 1–6 row `CuriosMenu`/`CuriosScreen`, online View + Remove confiscation (with pluggable `canPlaceValidator` hook), and offline read-only NBT inspection (`OfflinePlayerDataHelper.loadOfflineCuriosReadOnly`).
+- [ ] **Curios Future Enhancements (Phases B–E)**: Optional insert exception (`canPlaceValidator` + `CuriosApi.isStackValid`), cosmetic slots (`getCosmeticStacks()`), offline Curios write-back/confiscation with attribute reconciliation, and pagination beyond 54 functional slots.

@@ -20,6 +20,10 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    maven {
+        name = "Illusive Soulworks"
+        url = uri("https://maven.theillusivec4.top/")
+    }
 }
 
 base {
@@ -60,6 +64,11 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods.getByName(mod_id)
+    }
 }
 
 configurations {
@@ -69,6 +78,14 @@ configurations {
 }
 
 dependencies {
+    compileOnly("top.theillusivec4.curios:curios-neoforge:${curios_version}+1.21.1:api") {
+        transitive = false
+    }
+    // Optional for local runClient/runServer testing with Curios present
+    // (Note: Curios 9.6.x+1.21.1 requires NeoForge >= 21.1.265 at runtime; for local testing either
+    // use a separate instance / NeoForge 21.1.265+, or use 9.5.1+1.21.1 here when on neo_version=21.1.250):
+    // localRuntime("top.theillusivec4.curios:curios-neoforge:${curios_version}+1.21.1")
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

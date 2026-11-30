@@ -69,7 +69,7 @@ class Lote6CommandsTest {
                     "kick", "freeze",
                     "maintenance",
                     "swhitelist",
-                    "isinvsee", "isendersee",
+                    "isinvsee", "isendersee", "iscurios",
                     "banitem",
                     "history", "checkpunish",
                     "playtime", "seen"
@@ -79,6 +79,9 @@ class Lote6CommandsTest {
                 CommandNode<CommandSourceStack> node = dispatcher.getRoot().getChild(cmd);
                 assertNotNull(node, "Command '/" + cmd + "' should be registered in dispatcher.");
             }
+
+            CommandNode<CommandSourceStack> curiosNode = dispatcher.getRoot().getChild("iscurios");
+            assertNotNull(curiosNode.getChild("player"), "/iscurios should declare a 'player' argument.");
         }
 
         @Test
@@ -148,7 +151,7 @@ class Lote6CommandsTest {
             List<String> opCommands = List.of(
                     "staff", "instaff", "isban", "istempban", "isunban",
                     "mute", "tempmute", "unmute", "kick", "freeze",
-                    "maintenance", "swhitelist", "isinvsee", "isendersee",
+                    "maintenance", "swhitelist", "isinvsee", "isendersee", "iscurios",
                     "banitem", "history", "checkpunish", "seen"
             );
 
@@ -158,6 +161,14 @@ class Lote6CommandsTest {
                 assertFalse(node.canUse(nonOp), "Command '/" + cmd + "' should NOT be usable by non-OP (level 0).");
                 assertTrue(node.canUse(op), "Command '/" + cmd + "' should be usable by OP level 2.");
             }
+        }
+
+        @Test
+        @DisplayName("/iscurios fails cleanly for non-player source without requiring Curios at runtime")
+        void testCuriosPlayerOnlyGuardWithoutCurios() throws CommandSyntaxException {
+            CommandSourceStack consoleOp = createSource(2);
+            int result = dispatcher.execute("iscurios TargetPlayer", consoleOp);
+            assertEquals(0, result);
         }
 
         @Test
@@ -316,7 +327,17 @@ class Lote6CommandsTest {
                 "instaff.error.duration_too_long",
                 "instaff.command.invsee.already_open",
                 "instaff.command.invsee.save_aborted",
-                "instaff.command.banitem.unknown_item"
+                "instaff.command.banitem.unknown_item",
+                "instaff.screen.curios.title",
+                "instaff.screen.curios.title_offline",
+                "instaff.screen.curios.slot_type",
+                "instaff.screen.curios.read_only_hint",
+                "instaff.command.curios.opened",
+                "instaff.command.curios.opened_offline",
+                "instaff.command.curios.not_installed",
+                "instaff.command.curios.empty",
+                "instaff.command.curios.cannot_self",
+                "instaff.command.curios.truncated"
         );
 
         @Test
@@ -327,6 +348,8 @@ class Lote6CommandsTest {
                 assertTrue(lang.containsKey(key), "en_us.json is missing translation key: " + key);
                 assertFalse(lang.get(key).isBlank(), "en_us.json translation for " + key + " must not be blank");
             }
+            assertTrue(lang.get("instaff.command.staff.help").contains("/iscurios"),
+                    "en_us.json staff help text must mention /iscurios");
         }
 
         @Test
@@ -337,6 +360,8 @@ class Lote6CommandsTest {
                 assertTrue(lang.containsKey(key), "pt_br.json is missing translation key: " + key);
                 assertFalse(lang.get(key).isBlank(), "pt_br.json translation for " + key + " must not be blank");
             }
+            assertTrue(lang.get("instaff.command.staff.help").contains("/iscurios"),
+                    "pt_br.json staff help text must mention /iscurios");
         }
 
         @Test
